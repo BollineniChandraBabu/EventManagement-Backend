@@ -120,6 +120,25 @@ public class ChatMessageRepository {
             .addValue("seenAt", Timestamp.valueOf(seenAt)));
   }
 
+  /**
+   * The quoted text for a reply. Scoped to the conversation and the caller so a reply can never
+   * quote a message from a chat the caller cannot see.
+   */
+  public String findReplyMessageText(Long messageId, Long conversationId, Long userId) {
+    List<String> rows =
+        chatJdbc.query(
+            """
+            SELECT message_text
+              FROM chat_messages
+             WHERE id = :messageId
+               AND conversation_id = :conversationId
+               AND (sender_id = :userId OR receiver_id = :userId)
+            """,
+            Map.of("messageId", messageId, "conversationId", conversationId, "userId", userId),
+            (rs, rowNum) -> rs.getString("message_text"));
+    return rows.isEmpty() ? null : rows.get(0);
+  }
+
   public List<MessageResponse> findConversationMessages(
       Long conversationId, int page, int size, Long me) {
     String query =

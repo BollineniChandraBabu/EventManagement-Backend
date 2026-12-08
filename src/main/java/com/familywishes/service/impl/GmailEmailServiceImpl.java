@@ -88,6 +88,25 @@ public class GmailEmailServiceImpl implements GmailEmailService {
       logEntry.setEmailType(classifyEmailType(subject, html));
     }
 
+    deliver(to, subject, html, logEntry, image, null, null);
+  }
+
+  @Override
+  @Async
+  public void sendEmailWithCsvAttachment(
+      String to, String subject, String html, String fileName, byte[] csv) {
+    EmailLog logEntry = createPendingEmailLog(to, subject, EmailType.REPORT);
+    deliver(to, subject, html, logEntry, null, fileName, csv);
+  }
+
+  private void deliver(
+      String to,
+      String subject,
+      String html,
+      EmailLog logEntry,
+      byte[] image,
+      String attachmentName,
+      byte[] attachment) {
     try {
       byte[] signatureImage = supabaseStorageService.getEmailSignatureImage();
       String signatureSource =
@@ -97,7 +116,8 @@ public class GmailEmailServiceImpl implements GmailEmailService {
       String finalHtml = emailTemplateBuilder.build(html, signatureSource);
       byte[] imageForEmail = resolveImageForEmail(logEntry, image);
       MimeMessage mimeMessage =
-          createMimeMessage(to, subject, finalHtml, imageForEmail, signatureImage);
+          createMimeMessage(
+              to, subject, finalHtml, imageForEmail, signatureImage, attachmentName, attachment);
 
       ByteArrayOutputStream buffer = new ByteArrayOutputStream();
 
@@ -154,7 +174,13 @@ public class GmailEmailServiceImpl implements GmailEmailService {
   // ==========================
 
   private MimeMessage createMimeMessage(
-      String to, String subject, String html, byte[] image, byte[] signatureImage)
+      String to,
+      String subject,
+      String html,
+      byte[] image,
+      byte[] signatureImage,
+      String attachmentName,
+      byte[] attachment)
       throws Exception {
 
     Session session = Session.getInstance(new Properties(), null);
@@ -209,7 +235,26 @@ public class GmailEmailServiceImpl implements GmailEmailService {
       multipart.addBodyPart(signaturePart);
     }
 
-    message.setContent(multipart);
+    if (attachment != null && attachment.length > 0) {
+      MimeMultipart mixed = new MimeMultipart("mixed");
+
+      MimeBodyPart relatedPart = new MimeBodyPart();
+      relatedPart.setContent(multipart);
+      mixed.addBodyPart(relatedPart);
+
+      MimeBodyPart attachmentPart = new MimeBodyPart();
+      attachmentPart.setDataHandler(
+          new jakarta.activation.DataHandler(
+              new ByteArrayDataSource(attachment, "text/csv; charset=UTF-8")));
+      attachmentPart.setFileName(
+          attachmentName == null || attachmentName.isBlank() ? "report.csv" : attachmentName);
+      attachmentPart.setDisposition("attachment");
+      mixed.addBodyPart(attachmentPart);
+
+      message.setContent(mixed);
+    } else {
+      message.setContent(multipart);
+    }
 
     return message;
   }
@@ -240,6 +285,7 @@ public class GmailEmailServiceImpl implements GmailEmailService {
       String searchKey,
       List<EmailStatus> statuses,
       List<EmailType> emailTypes,
+      List<String> recipients,
       String requesterEmail,
       boolean isAdmin,
       String sortBy,
@@ -250,12 +296,34 @@ public class GmailEmailServiceImpl implements GmailEmailService {
 
     List<EmailStatus> cleanStatuses = (statuses == null || statuses.isEmpty()) ? null : statuses;
     List<EmailType> cleanTypes = (emailTypes == null || emailTypes.isEmpty()) ? null : emailTypes;
+    List<String> cleanRecipients =
+        recipients == null
+            ? null
+            : recipients.stream()
+                .filter(recipient -> recipient != null && !recipient.isBlank())
+                .map(String::trim)
+                .distinct()
+                .toList();
+    if (cleanRecipients != null && cleanRecipients.isEmpty()) {
+      cleanRecipients = null;
+    }
 
     Page<EmailLog> logPage =
         logRepository.findAllByFilters(
-            normalizedSearchKey, targetEmail, cleanStatuses, cleanTypes, pageRequest);
+            normalizedSearchKey,
+            targetEmail,
+            cleanRecipients,
+            cleanStatuses,
+            cleanTypes,
+            pageRequest);
 
     return toPagedResponse(logPage);
+  }
+
+  @Override
+  public List<String> listRecipientEmails(int limit) {
+    int safeLimit = Math.max(1, Math.min(limit, 1000));
+    return logRepository.findDistinctRecipientEmails(PageRequest.of(0, safeLimit));
   }
 
   private PageRequest createPageRequest(int page, int size, String sortBy, String sortDir) {

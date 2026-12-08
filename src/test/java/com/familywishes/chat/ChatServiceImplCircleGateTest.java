@@ -129,6 +129,39 @@ class ChatServiceImplCircleGateTest {
   }
 
   @Test
+  void includesTheQuotedTextInAReplyResponse() {
+    ReflectionTestUtils.setField(chatService, "circlesOnlyChat", false);
+    authenticateCurrentUser();
+    when(chatMessageRepository.findConversationId(1L, 2L)).thenReturn(500L);
+    when(chatMessageRepository.findReplyMessageText(8000L, 500L, 1L))
+        .thenReturn("the original message");
+    when(chatMessageRepository.insertMessage(
+            eq(500L),
+            eq(1L),
+            eq(2L),
+            eq(8000L),
+            eq("a reply"),
+            isNull(),
+            isNull(),
+            isNull(),
+            anyString(),
+            isNull(),
+            isNull(),
+            isNull(),
+            isNull(),
+            any()))
+        .thenReturn(9002L);
+
+    SendMessageRequest request =
+        new SendMessageRequest(2L, "a reply", null, null, null, null, null, 8000L);
+
+    MessageResponse response = chatService.sendMessage(request, null);
+
+    assertEquals(8000L, response.replyToMessageId());
+    assertEquals("the original message", response.replyMessageText());
+  }
+
+  @Test
   void allowsMessageToAnyoneWhenRestrictionDisabled() {
     ReflectionTestUtils.setField(chatService, "circlesOnlyChat", false);
     authenticateCurrentUser();

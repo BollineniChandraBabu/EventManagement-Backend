@@ -54,7 +54,16 @@ public class EmailController {
   }
 
   @GetMapping("/filter-values")
-  public java.util.Map<String, Object> getFilterValues() {
+  public java.util.Map<String, Object> getFilterValues(Authentication authentication) {
+    boolean isAdmin =
+        authentication.getAuthorities().stream()
+            .map(GrantedAuthority::getAuthority)
+            .anyMatch(ROLE_ADMIN::equals);
+    java.util.List<String> recipients =
+        isAdmin
+            ? emailService.listRecipientEmails(500)
+            : java.util.List.of(authentication.getName());
+
     return java.util.Map.of(
         "statuses",
             java.util.Arrays.stream(com.familywishes.entity.enums.EmailStatus.values())
@@ -63,7 +72,8 @@ public class EmailController {
         "emailTypes",
             java.util.Arrays.stream(com.familywishes.entity.enums.EmailType.values())
                 .map(Enum::name)
-                .toList());
+                .toList(),
+        "recipients", recipients);
   }
 
   @GetMapping("/status")
@@ -77,6 +87,7 @@ public class EmailController {
           java.util.List<com.familywishes.entity.enums.EmailStatus> statuses,
       @RequestParam(required = false)
           java.util.List<com.familywishes.entity.enums.EmailType> emailTypes,
+      @RequestParam(required = false) java.util.List<String> recipients,
       @RequestParam(defaultValue = "id") String sortBy,
       @RequestParam(defaultValue = "desc") String sortDir) {
     boolean isAdmin =
@@ -85,13 +96,15 @@ public class EmailController {
             .anyMatch("ROLE_ADMIN"::equals);
 
     if ((statuses != null && !statuses.isEmpty())
-        || (emailTypes != null && !emailTypes.isEmpty())) {
+        || (emailTypes != null && !emailTypes.isEmpty())
+        || (recipients != null && !recipients.isEmpty())) {
       return emailService.getStatusWithFilters(
           page,
           size,
           searchKey,
           statuses,
           emailTypes,
+          recipients,
           authentication.getName(),
           isAdmin,
           sortBy,

@@ -6,6 +6,7 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -29,6 +30,14 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(RateLimitExceededException.class)
   public ResponseEntity<?> handleRateLimit(RateLimitExceededException ex) {
     return build(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
+  }
+
+  /**
+   * Service-layer authorization checks (e.g. report type restrictions) must return 403, not 500.
+   */
+  @ExceptionHandler(AccessDeniedException.class)
+  public ResponseEntity<?> handleAccessDenied(AccessDeniedException ex) {
+    return build(HttpStatus.FORBIDDEN, ex.getMessage());
   }
 
   /**
