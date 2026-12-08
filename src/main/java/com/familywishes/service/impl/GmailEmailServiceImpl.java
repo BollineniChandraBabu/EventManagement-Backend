@@ -321,9 +321,20 @@ public class GmailEmailServiceImpl implements GmailEmailService {
   }
 
   @Override
-  public List<String> listRecipientEmails(int limit) {
+  public List<String> listRecipientEmails(int limit, List<EmailType> emailTypes) {
     int safeLimit = Math.max(1, Math.min(limit, 1000));
-    return logRepository.findDistinctRecipientEmails(PageRequest.of(0, safeLimit));
+    List<EmailType> cleanTypes = (emailTypes == null || emailTypes.isEmpty()) ? null : emailTypes;
+
+    Map<String, String> unique = new LinkedHashMap<>();
+    for (String email :
+        logRepository.findDistinctRecipientEmails(cleanTypes, PageRequest.of(0, safeLimit))) {
+      if (email == null || email.isBlank()) {
+        continue;
+      }
+      String trimmed = email.trim();
+      unique.putIfAbsent(trimmed.toLowerCase(Locale.ROOT), trimmed);
+    }
+    return unique.values().stream().sorted(String.CASE_INSENSITIVE_ORDER).toList();
   }
 
   private PageRequest createPageRequest(int page, int size, String sortBy, String sortDir) {

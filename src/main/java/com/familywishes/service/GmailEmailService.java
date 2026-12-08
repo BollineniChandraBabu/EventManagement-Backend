@@ -31,7 +31,8 @@ public interface GmailEmailService {
       String sortBy,
       String sortDir);
 
-  java.util.List<String> listRecipientEmails(int limit);
+  java.util.List<String> listRecipientEmails(
+      int limit, java.util.List<com.familywishes.entity.enums.EmailType> emailTypes);
 
   PagedResponse<EmailDtos.EmailStatusResponse> getOtpStatus(
       int page, int size, String searchKey, String sortBy, String sortDir);

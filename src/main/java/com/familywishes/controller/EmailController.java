@@ -54,14 +54,17 @@ public class EmailController {
   }
 
   @GetMapping("/filter-values")
-  public java.util.Map<String, Object> getFilterValues(Authentication authentication) {
+  public java.util.Map<String, Object> getFilterValues(
+      Authentication authentication,
+      @RequestParam(required = false)
+          java.util.List<com.familywishes.entity.enums.EmailType> emailTypes) {
     boolean isAdmin =
         authentication.getAuthorities().stream()
             .map(GrantedAuthority::getAuthority)
             .anyMatch(ROLE_ADMIN::equals);
     java.util.List<String> recipients =
         isAdmin
-            ? emailService.listRecipientEmails(500)
+            ? emailService.listRecipientEmails(500, emailTypes)
             : java.util.List.of(authentication.getName());
 
     return java.util.Map.of(

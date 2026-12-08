@@ -84,9 +84,11 @@ public interface EmailLogRepository extends JpaRepository<EmailLog, Long> {
       SELECT DISTINCT e.recipientUser.email
       FROM EmailLog e
       WHERE e.recipientUser IS NOT NULL
+        AND (:emailTypes IS NULL OR e.emailType IN :emailTypes)
       ORDER BY e.recipientUser.email
       """)
-  List<String> findDistinctRecipientEmails(Pageable pageable);
+  List<String> findDistinctRecipientEmails(
+      @Param("emailTypes") List<EmailType> emailTypes, Pageable pageable);
 
   @Query(
       """

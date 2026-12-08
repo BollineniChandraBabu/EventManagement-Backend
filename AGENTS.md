@@ -92,7 +92,9 @@ Notes:
   leaving the client waiting. The UI polls for the same 30s, so both paths stay in step.
 - `GET /api/emails/status` accepts repeated `recipients` parameters in addition to `statuses` and
   `emailTypes`; `GET /api/email/filter-values` returns `recipients` (admins see the distinct
-  recipients in `email_logs`, everyone else sees only their own address).
+  recipients in `email_logs`, everyone else sees only their own address). Pass the optional
+  `emailTypes` parameter to scope suggestions to one status page. The service trims, deduplicates
+  case-insensitively and sorts the values before returning them.
 
 ## Chat replies
 
