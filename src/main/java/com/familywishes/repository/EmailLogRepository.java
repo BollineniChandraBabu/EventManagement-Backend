@@ -66,15 +66,29 @@ public interface EmailLogRepository extends JpaRepository<EmailLog, Long> {
                     OR LOWER(CAST(e.status as string)) LIKE LOWER(CONCAT('%', :searchKey, '%'))
                     OR LOWER(CAST(e.emailType as string)) LIKE LOWER(CONCAT('%', :searchKey, '%')))
               AND (:recipientEmail IS NULL OR e.recipientUser.email = :recipientEmail)
+              AND (:recipients IS NULL OR e.recipientUser.email IN :recipients)
               AND (:statuses IS NULL OR e.status IN :statuses)
               AND (:emailTypes IS NULL OR e.emailType IN :emailTypes)
             """)
   Page<EmailLog> findAllByFilters(
       @Param("searchKey") String searchKey,
       @Param("recipientEmail") String recipientEmail,
+      @Param("recipients") List<String> recipients,
       @Param("statuses") List<EmailStatus> statuses,
       @Param("emailTypes") List<EmailType> emailTypes,
       Pageable pageable);
+
+  /** Recipient suggestions for the Email Status recipient filter. */
+  @Query(
+      """
+      SELECT DISTINCT e.recipientUser.email
+      FROM EmailLog e
+      WHERE e.recipientUser IS NOT NULL
+        AND (:emailTypes IS NULL OR e.emailType IN :emailTypes)
+      ORDER BY e.recipientUser.email
+      """)
+  List<String> findDistinctRecipientEmails(
+      @Param("emailTypes") List<EmailType> emailTypes, Pageable pageable);
 
   @Query(
       """

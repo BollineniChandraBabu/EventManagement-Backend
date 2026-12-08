@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -23,12 +24,14 @@ import com.familywishes.repository.EmailLogRepository;
 import com.familywishes.repository.EventTypeSeedRepository;
 import com.familywishes.repository.UserRepository;
 import com.google.api.services.gmail.Gmail;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Pageable;
 
 @ExtendWith(MockitoExtension.class)
 class GmailEmailServiceImplTest {
@@ -98,6 +101,29 @@ class GmailEmailServiceImplTest {
     verify(serviceSpy)
         .sendEmailWithAttachments(
             eq("user@example.com"), eq("Subject"), any(String.class), eq(100L), eq(null));
+  }
+
+  @Test
+  void listRecipientEmailsDeduplicatesAndSorts() {
+    when(emailLogRepository.findDistinctRecipientEmails(isNull(), any(Pageable.class)))
+        .thenReturn(List.of("b@example.com", "A@example.com", "a@example.com", " b@example.com "));
+
+    assertEquals(
+        List.of("A@example.com", "b@example.com"),
+        gmailEmailService.listRecipientEmails(500, null));
+  }
+
+  @Test
+  void listRecipientEmailsScopesTheQueryToTheRequestedEmailTypes() {
+    when(emailLogRepository.findDistinctRecipientEmails(
+            eq(List.of(EmailType.OTP)), any(Pageable.class)))
+        .thenReturn(List.of("user@example.com"));
+
+    assertEquals(
+        List.of("user@example.com"),
+        gmailEmailService.listRecipientEmails(500, List.of(EmailType.OTP)));
+    verify(emailLogRepository)
+        .findDistinctRecipientEmails(eq(List.of(EmailType.OTP)), any(Pageable.class));
   }
 
   private static EmailLog logWithImage(EmailType type, String recipientEmail, String imageKey) {

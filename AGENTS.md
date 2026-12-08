@@ -79,3 +79,26 @@ Notes:
   with a `CONCURRENT_LOGIN:` message). `refresh()` surfaces the same signal when the refresh token
   was revoked by a newer single-session sign-in. `UserServiceImpl.updateConcurrentLogin` allows an
   admin or the user themselves.
+
+## Report exports and email filters
+
+- `ReportExportController` (`/api/reports/export`) starts a CSV job, reports its status and serves
+  the file. `ReportExportService` builds login-location and failed-login reports on
+  `applicationTaskExecutor`, keeps finished jobs in memory for an hour, and masks emails/passwords
+  with `ReportCsvWriter` exactly like the UI. Login locations are always scoped to the signed-in
+  user unless the caller is an admin; failed-login reports are admin-only.
+- If generation takes at least `reports.export.email-after-ms` (default 30s), the finished file is
+  emailed with `GmailEmailService.sendEmailWithCsvAttachment` (`EmailType.REPORT`) instead of
+  leaving the client waiting. The UI polls for the same 30s, so both paths stay in step.
+- `GET /api/emails/status` accepts repeated `recipients` parameters in addition to `statuses` and
+  `emailTypes`; `GET /api/email/filter-values` returns `recipients` (admins see the distinct
+  recipients in `email_logs`, everyone else sees only their own address). Pass the optional
+  `emailTypes` parameter to scope suggestions to one status page. The service trims, deduplicates
+  case-insensitively and sorts the values before returning them.
+
+## Chat replies
+
+- `ChatMessageRepository.findConversationMessages` joins the replied-to row and returns
+  `replyMessageText`. `ChatServiceImpl.sendMessage` also fills that field by calling
+  `findReplyMessageText` before publishing the realtime message, so a reply shows the quoted text
+  immediately instead of only after the thread is reloaded.

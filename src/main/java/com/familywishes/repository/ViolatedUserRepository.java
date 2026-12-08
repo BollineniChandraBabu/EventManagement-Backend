@@ -38,6 +38,23 @@ public interface ViolatedUserRepository extends JpaRepository<ViolatedUser, Long
       @Param("searchKey") String searchKey,
       Pageable pageable);
 
+  /** Every attempt in the range, used by the report export. */
+  @Query(
+      """
+          SELECT v
+          FROM ViolatedUser v
+          WHERE v.loggedInAt >= :start
+            AND v.loggedInAt <= :end
+            AND (:searchKey = ''
+                 OR LOWER(v.email) LIKE LOWER(CONCAT('%', :searchKey, '%'))
+                 OR LOWER(COALESCE(v.ipAddress, '')) LIKE LOWER(CONCAT('%', :searchKey, '%')))
+          ORDER BY v.loggedInAt DESC
+          """)
+  List<ViolatedUser> searchAll(
+      @Param("start") LocalDateTime start,
+      @Param("end") LocalDateTime end,
+      @Param("searchKey") String searchKey);
+
   /** Newest attempts that have coordinates (for the map), limited by the pageable. */
   List<ViolatedUser>
       findByLoggedInAtGreaterThanEqualAndLoggedInAtLessThanEqualAndLatitudeIsNotNullAndLongitudeIsNotNull(

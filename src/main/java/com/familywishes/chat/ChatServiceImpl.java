@@ -207,6 +207,12 @@ public class ChatServiceImpl implements ChatService {
             contentType,
             now);
 
+    String replyMessageText =
+        request.replyToMessageId() == null
+            ? null
+            : chatMessageRepository.findReplyMessageText(
+                request.replyToMessageId(), conversationId, me.getId());
+
     MessageResponse response =
         new MessageResponse(
             messageId,
@@ -214,7 +220,7 @@ public class ChatServiceImpl implements ChatService {
             me.getId(),
             receiver.getId(),
             request.replyToMessageId(),
-            null,
+            replyMessageText,
             text,
             encryptedMessage,
             normalizeNullable(request.encryptionAlgorithm()),
